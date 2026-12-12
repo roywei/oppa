@@ -29,40 +29,24 @@ name and an account's access move independently of the source. Before a release
 is called ready, a canary runs through the installed build with the real login
 and the configured models, without reading live conversations or sending.
 
-Before an implementation batch is integrated: format changed Rust; cargo test
---offline; git diff --check; privacy and complexity audit; motivating replay. Record
-failures and limits in CHANGELOG, with recovery instructions next to the command
-they concern.
+## Choosing checks
 
-Every feature gets a separate review pass before merge/release, against the
-principles in AGENTS.md. Any capable
-model or harness may review, whichever model or harness wrote the change:
-1. Which requirement and principle does this serve?
-2. Does host code infer meaning, hide needed context, or write conversational prose?
-3. What does it delete, or why is this first construction within the budget?
-4. Which actual replay or interaction covers it?
-5. What would cause removal, and how will we detect that?
-6. Are the process, delivery, permission and recovery dependencies verified?
-7. What is the net line change in core and edges, what did it delete, and what
-   in the largest or fastest-growing code could be removed or simplified? Which
-   measure moves?
-8. Does each new or changed test carry signal, and is any test flaky or redundant?
+Choose evidence that addresses the risk. Useful local checks include
+`cargo test --offline`, `git diff --check` and `python3 scripts/audit.py`.
+Format changed Rust with `rustfmt --edition 2021`. A focused test can be enough
+for a local change. A change to delivery, permissions or recovery may need a
+replay or a separate review. Record user-visible changes in CHANGELOG.md.
+
+When reviewing, consider whether the model still has the context it needs,
+whether the host has taken over a judgment call, and whether the new code
+replaces an existing path. Check what happens after a partial failure.
 
 ## Release discipline
 
-An incident becomes a replay case first, then an instruction or tool change, and
-host code only with evidence that judgment cannot supply. A change to the
-conversation path first passes the private replay cases; after an owner-approved
-install it may run in shadow on the owner's instance, without sending, before it
-is enabled. No same-day release chains: a release that needs a fix
-within a day is rolled back first, then fixed. A definition of done does not
-defer the check that matters; if the change is visible on a phone, the phone
-check is part of it. Operations come first: restart, drain, permissions and quota
-detection are solid before behavior builds on them.
-
-Unattended coding runs work in an isolated worktree, never commit to the main
-checkout, and record the executor's exit status, the diff and the test gate
-separately, so a green report cannot hide a red test.
+A build proves nothing about the installed service. Get owner approval for
+installation and changes to protected policy. Keep private replays outside the
+checkout. Verify the affected surface and distinguish a simulated result from
+an observed delivery. Keep a rollback path.
 
 One owner runs each service. A service manager and a restart script that both
 start the same process race, and the superseded build may keep running. On macOS

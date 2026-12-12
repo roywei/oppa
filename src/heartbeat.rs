@@ -34,6 +34,9 @@ pub struct Heartbeat {
     /// hours, for example `Sun 18:00`; none when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub digest: Option<String>,
+    /// Private Codex app IDs for selected Google reads on owner looks only.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub google_reads: std::collections::BTreeMap<String, String>,
     /// No heartbeat at all, and none by default.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub off: bool,
@@ -75,6 +78,7 @@ impl Default for Heartbeat {
             waking_until: default_until(),
             conversation: String::new(),
             digest: None,
+            google_reads: Default::default(),
             off: false,
         }
     }
@@ -166,6 +170,15 @@ impl Heartbeat {
             (5..=1440).contains(&self.every_minutes),
             "heartbeat.every_minutes must be 5..=1440"
         );
+        for (name, id) in &self.google_reads {
+            ensure!(
+                matches!(name.as_str(), "gmail" | "google_calendar" | "google_drive")
+                    && id
+                        .strip_prefix("connector_")
+                        .is_some_and(|s| s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit())),
+                "heartbeat.google_reads needs a Google app name and connector ID"
+            );
+        }
         let hours = self.hours();
         ensure!(
             hours.is_some_and(|(from, until)| from < until),

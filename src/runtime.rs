@@ -1157,6 +1157,14 @@ impl Runtime {
                     ),
                     model: agent.model.clone(),
                     effort: agent.effort.clone(),
+                    google_reads: match (&self.config.heartbeat, capabilities) {
+                        (Some(h), RunCapabilities::Heartbeat)
+                            if agent.family == "openai" && !h.off =>
+                        {
+                            h.google_reads.clone()
+                        }
+                        _ => Default::default(),
+                    },
                     browser: self.config.browser,
                     access: broker_run.launch.grant.access,
                     readable_dir: files

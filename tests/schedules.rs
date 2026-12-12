@@ -381,6 +381,7 @@ fn heartbeat(every_minutes: u32, waking_from: &str, waking_until: &str) -> Heart
         waking_until: waking_until.into(),
         conversation: "imsg/assistant/owner-chat".into(),
         digest: None,
+        google_reads: Default::default(),
         off: false,
     }
 }

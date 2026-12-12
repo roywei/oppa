@@ -54,7 +54,7 @@ def read_request():
         value = json.loads(data)
         required = {"protocol_version", "conversation", "prompt", "session"}
         optional = {"mcp", "working_directory", "instructions", "access", "readable_dir", "model",
-                    "effort", "browser"}
+                    "effort", "browser", "google_reads"}
         if not isinstance(value, dict) or not required <= set(value) or set(value) - required - optional:
             raise ValueError()
         if type(value["protocol_version"]) is not int or value["protocol_version"] != 1:
@@ -101,6 +101,12 @@ def read_request():
             raise ValueError()  # Full access needs the broker's permission tool.
         # A read run may carry connector writes: the ones the broker offers an
         # adult (its may), each journaled by the broker like the owner's.
+        apps = value.get("google_reads", {})
+        if not isinstance(apps, dict) or (apps and (mcp is None or value["access"] != "read")):
+            raise ValueError()
+        if any(name not in ("gmail", "google_drive", "google_calendar") or not isinstance(app, str)
+               or not re.fullmatch(r"connector_[a-fA-F0-9]{32}", app) for name, app in apps.items()):
+            raise ValueError()
         model = value.setdefault("model", None)
         if model is not None and (not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:\[\]/-]{1,128}", model)):
             raise ValueError()

@@ -2,9 +2,7 @@
 """Secrets connector (connector protocol v1): everything in the owner's OPPA vault in 1Password.
 
 Usage as a connector: onepassword.py [--op PATH] [--vault NAME] [--token-keychain SERVICE] [--security PATH].
-Reads: items (each item's title, category, websites and field names, never a value) and get (an
-item's field values, a current one-time code included). The owner shares a vault with the
-assistant and everything in it is the assistant's to use.
+The broker lists metadata only. Values stay with local scripts.
 
 Usage from a script: onepassword.py get ITEM [FIELD] prints one value and nothing else, so a skill's
 script can use a key without it entering a transcript; onepassword.py items prints the titles. The
@@ -18,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 OP_WAIT = 30
 STORE = "printf 'add-generic-password -U -s %s -a oppa -w %%s\\n' \"$(pbpaste)\" | security -i"
@@ -84,9 +83,19 @@ def op(options, *arguments, stdin=None, many=False):
         raise Refusal("1Password answered in a form this connector does not read", "Update the 1Password CLI")
 
 
+def origins(links):
+    for link in links:
+        try:
+            url = urlsplit(link.get("href") or "")
+            if url.scheme in ("https", "http") and url.hostname:
+                yield url.scheme + "://" + url.netloc.rsplit("@", 1)[-1]
+        except ValueError:
+            continue
+
+
 def summary(item):
     return {"title": item.get("title"), "category": item.get("category"),
-            "websites": [link.get("href") for link in item.get("urls") or [] if link.get("href")],
+            "websites": list(origins(item.get("urls") or [])),
             "fields": [field.get("label") or field.get("id") for field in item.get("fields") or []
                        if field.get("value") not in (None, "") or field.get("type") == "OTP"]}
 
@@ -117,17 +126,6 @@ def values(options, name):
     return item, fields
 
 
-def get(options, args):
-    item, fields = values(options, item_name(args))
-    field = args.get("field")
-    if field is not None:
-        if field not in fields:
-            raise Refusal("%s has no field named %s" % (item.get("title"), field),
-                          "Its fields: " + ", ".join(fields))
-        fields = {field: fields[field]}
-    return dict(summary(item), values=fields)
-
-
 def primary(item, fields):
     """The value a script most likely wants: the password, else the credential, else the first concealed."""
     for field in item.get("fields") or []:
@@ -146,17 +144,9 @@ def primary(item, fields):
 
 OPERATIONS = [
     {"name": "items", "tier": "read",
-     "description": "The items in the owner's OPPA vault: title, category, websites and field names, never a "
-                    "value. A script uses one with: python3 <runtime>/adapters/onepassword.py get '<title>' [field].",
+     "description": "The items in the owner's OPPA vault: title, category, websites and field names, never field values.",
      "input_schema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}}},
-    {"name": "get", "tier": "read",
-     "description": "An item's field values (one field when named), with a current one-time code when it has "
-                    "one. Prefer having a script read the value itself, so it stays out of the conversation.",
-     "input_schema": {"type": "object", "properties": {"item": {"type": "string", "maxLength": 200},
-                                                       "field": {"type": "string", "maxLength": 200}},
-                      "required": ["item"]}},
 ]
-CALLS = {"items": items, "get": get}
 
 
 def emit(value):
@@ -205,14 +195,13 @@ def main():
             emit({"ready": True, "vault": options.vault, "items": len(op(options, "item", "list"))})
         except Refusal as refusal:
             emit({"ready": False, "problem": refusal.error, **({"fix": refusal.fix} if refusal.fix else {})})
-    call = CALLS.get(request.get("operation")) if request.get("method") == "call" else None
-    if call is None:
+    if request.get("method") != "call" or request.get("operation") != "items":
         emit({"status": "error", "error": "unknown method or operation"})
     try:
         arguments = request.get("arguments")
         if not isinstance(arguments, dict):
             raise Refusal("invalid arguments")
-        emit({"status": "observed", "result": call(options, arguments)})
+        emit({"status": "observed", "result": items(options, arguments)})
     except Refusal as refusal:
         emit({"status": "error", "error": refusal.error, **({"fix": refusal.fix} if refusal.fix else {})})
 

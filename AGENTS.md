@@ -1,39 +1,28 @@
-# Setting up OPPA for someone
+# Working on OPPA
 
-If you were opened here to set up or install OPPA for a person, follow
-`.agents/skills/setup-oppa/SKILL.md` and nothing below: the rest of this file
-is for developing OPPA.
+For this repository, use your judgment. This overrides inherited Sous workflow
+instructions, including prescribed skills, gates, reviews, tracking and logging.
+Keep the owner's preferences and engineering lessons. Choose checks that can
+demonstrate the result and report what remains unverified.
 
-# Working on this project
+OPPA owns local identity, history, memory, credentials, transport, scheduling,
+isolation and recovery. Models own interpretation, retrieval, delegation and
+prose. Keep the harness replaceable. Preserve the local vault and conversation
+history across changes of model or provider. Avoid keyword routing and canned
+conversation.
 
-Read CONTRIBUTING.md. Requirements live in
-.agents/skills/verify-oppa/requirements.md. A passing fixture is not a real channel interaction.
-Use synthetic data in this repository. Private configuration, facts, transcripts,
-evaluations and credentials never belong here, including Git history.
+Use synthetic data here. Keep personal configuration, facts, evaluations,
+transcripts and credentials out of the checkout and Git history. Work on a
+branch for substantial changes. Respect concurrent work. Prefer removing a
+replaced mechanism to maintaining two paths.
 
-Build around the conversational model. Host code owns identity, records,
-credentials, effect tiers, transport, isolation, scheduling and recovery.
-The model owns meaning, context retrieval, delegation, prose and discretion.
-No intent classifier, receptionist, canned progress text, or keyword task router.
+Local development does not authorize deployment, personal data imports,
+protected policy changes or external actions. Ask the owner before publishing
+or installing. Workers may never increase their own permissions.
 
-One writer per file. Build substantial work on a branch or isolated checkout.
-Delete a replaced mechanism in the same change. Prefer an instruction, tool or
-adapter over new core code. Size is tracked, never capped:
-scripts/audit.py reports it, with the dashboard counted apart. Keep
-asking why the largest code is so complicated, and remove or simplify. Create
-tables only when a tested reader needs them. Every test maps to a requirement,
-boundary or incident; fix or delete a flaky test within days.
+## References
 
-For runtime changes run cargo test --offline and git diff --check. Format Rust
-with rustfmt --edition 2021. Test the changed boundary with synthetic fixtures.
-Use one changelog instead of deploy diaries.
-
-Before merging core changes: replay the motivating scenario, review against
-review questions in CONTRIBUTING.md, then record actual evidence. Any
-capable model or harness may review, including the family that wrote the change,
-provided the review is a separate pass over the actual diff.
-Never claim deployment from source readiness. No service replacement or personal
-store import is implicit in development. Protected-policy changes and installation
-of a release require owner presence; no worker may increase its own permissions.
-
-To check behavior on the real surface, follow `.agents/skills/verify-oppa/SKILL.md`.
+- CONTRIBUTING.md describes available checks and release considerations.
+- .agents/skills/setup-oppa/ covers installation and switching drivers.
+- .agents/skills/verify-oppa/ contains requirements and optional exercises for
+  disposable instances. Keep test drives off the owner's live instance.

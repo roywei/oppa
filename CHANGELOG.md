@@ -4,6 +4,18 @@
 
 First public release.
 
+- Codex can check selected Google accounts during owner heartbeats through
+  `[heartbeat.google_reads]`. This is opt-in. Remove that table before
+  downgrading to an earlier binary.
+
+- New Codex instances default to `gpt-6.3-astra`. Existing models and local
+  memory stay in place. Use `--model` to select another model during setup.
+- Conversation and worker prompts send compact JSON. Fresh and resumed turns
+  share one set of per-turn facts.
+- The 1Password broker lists metadata only. Replace calls to `secrets.get`
+  with password manager autofill or private capture inside a local script.
+  The script command still supports a single field and one-time codes.
+
 - A Reachy Mini robot is a channel: a room device you talk with in full duplex. A voice model (OpenAI
   Realtime, `gpt-realtime-2.1` by default) answers small talk and hands everything else to the assistant, so
   only the voice is billed by the provider. The robot sleeps until the assistant wakes it or has words for

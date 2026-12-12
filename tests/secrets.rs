@@ -33,7 +33,7 @@ items = {{"X_API_KEY": {{"id": "i1", "title": "X_API_KEY", "category": "API_CRED
             {{"id": "credential", "label": "credential", "type": "CONCEALED", "value": "{KEY}"}},
             {{"id": "notes", "label": "notesPlain", "type": "STRING", "value": ""}}]}},
          "Synthetic Bank": {{"id": "i2", "title": "Synthetic Bank", "category": "LOGIN",
-            "urls": [{{"href": "https://bank.example"}}], "fields": [
+            "urls": [{{"href": "https://user:synthetic@example.com/reset?code=private"}}], "fields": [
             {{"id": "username", "label": "username", "purpose": "USERNAME", "value": "sam"}},
             {{"id": "password", "label": "password", "purpose": "PASSWORD", "type": "CONCEALED", "value": "hunter2-synthetic"}},
             {{"id": "otp", "label": "one-time password", "type": "OTP", "value": "otpauth://x", "totp": "123456"}}]}}}}
@@ -96,10 +96,8 @@ fn manifest(extra: Vec<String>) -> ConnectorManifest {
 }
 
 #[test]
-fn the_vault_is_listed_without_values_and_read_whole_on_request() {
-    // C-6: items lists what the vault holds and never a value; get returns an
-    // item's values and a current one-time code; a missing item or field is a
-    // plain error with a fix; health counts the items.
+fn the_broker_lists_metadata_but_never_returns_credentials() {
+    // C-3: even a direct call to the retired get operation must fail.
     let dir = tempfile::tempdir().unwrap();
     let secrets = manifest(fakes(dir.path()));
     let described = connectors::describe(&secrets).unwrap();
@@ -109,7 +107,7 @@ fn the_vault_is_listed_without_values_and_read_whole_on_request() {
         .collect();
     assert_eq!(
         serde_json::to_value(&tiers).unwrap(),
-        json!([["items", "read"], ["get", "read"]])
+        json!([["items", "read"]])
     );
     let listed = connectors::call(&secrets, "items", json!({}), false).unwrap();
     assert_eq!(listed["status"], "observed", "{listed}");
@@ -117,38 +115,16 @@ fn the_vault_is_listed_without_values_and_read_whole_on_request() {
     assert!(!text.contains(KEY) && !text.contains("hunter2"), "{text}");
     assert_eq!(
         listed["result"]["items"][1]["websites"],
-        json!(["https://bank.example"])
+        json!(["https://example.com"])
     );
     assert_eq!(
         listed["result"]["items"][1]["fields"],
         json!(["username", "password", "one-time password"])
     );
     let got = connectors::call(&secrets, "get", json!({"item":"Synthetic Bank"}), false).unwrap();
-    assert_eq!(got["result"]["values"]["password"], "hunter2-synthetic");
-    assert_eq!(got["result"]["values"]["one-time password"], "123456");
-    let one = connectors::call(
-        &secrets,
-        "get",
-        json!({"item":"X_API_KEY","field":"credential"}),
-        false,
-    )
-    .unwrap();
-    assert_eq!(one["result"]["values"], json!({"credential": KEY}));
-    for (arguments, error) in [
-        (json!({"item":"Nope"}), "no single item by that name"),
-        (
-            json!({"item":"X_API_KEY","field":"nope"}),
-            "no field named nope",
-        ),
-        (json!({"item":"--reveal"}), "item must be"),
-    ] {
-        let refused = connectors::call(&secrets, "get", arguments.clone(), false).unwrap();
-        assert_eq!(refused["status"], "error", "{arguments}");
-        assert!(
-            refused["error"].as_str().unwrap().contains(error),
-            "{refused}"
-        );
-    }
+    assert_eq!(got["status"], "error");
+    assert!(got.get("result").is_none());
+    assert!(!got.to_string().contains("hunter2"));
     let health = connectors::health(&secrets, false).unwrap();
     assert_eq!(
         (&health["ready"], &health["items"]),
@@ -180,6 +156,18 @@ fn a_script_reads_one_value_and_a_wrong_setup_says_how_to_fix_it() {
     );
     let user = run(&flags, &["get", "Synthetic Bank", "username"]);
     assert_eq!(String::from_utf8(user.stdout).unwrap(), "sam\n");
+    let otp = run(&flags, &["get", "Synthetic Bank", "one-time password"]);
+    assert_eq!(otp.stdout, b"123456\n");
+    for (words, reason) in [
+        (vec!["get", "Nope"], "no single item by that name"),
+        (vec!["get", "X_API_KEY", "nope"], "no field named nope"),
+        (vec!["get", "--", "--reveal"], "item must be"),
+    ] {
+        let failed = run(&flags, &words);
+        assert!(!failed.status.success());
+        assert!(failed.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&failed.stderr).contains(reason));
+    }
     let titles = run(&flags, &["items"]);
     assert_eq!(
         String::from_utf8(titles.stdout).unwrap(),

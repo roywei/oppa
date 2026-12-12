@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex subscription adapter; validated against CLI 0.160.1.
+"""Codex subscription adapter; validated against CLI 0.177.3.
 
 Protocol reference: https://learn.chatgpt.com/docs/non-interactive-mode
 Config reference: https://learn.chatgpt.com/docs/config-file/config-reference
@@ -7,9 +7,9 @@ An owner run at connectors or computer access is Codex as the owner set it up:
 their config, rules, AGENTS.md, apps, plugins, hooks, memories, subagents, web
 search and, when the browser is on, browser use. Connectors access keeps the
 shell and computer use off; computer access drops the sandbox and approvals.
-A read run ignores the owner's config and has the broker alone. Exec mode has
-no host permission handler, so the access setting is the whole policy; every
-native call counts as unmediated except a web search, which can change nothing.
+A read run ignores the owner's config and gets the broker plus any designated heartbeat reads. Exec mode has
+no host permission handler, so the access setting is the whole policy; web
+search and named heartbeat reads are the only native calls counted as reads.
 """
 
 import json
@@ -31,7 +31,14 @@ def failure_category(text, session=None):
     return "failed"
 
 
-# A read run leaves memory, delegation and hooks to OPPA and has no native tools.
+# Codex config uses short names, while exec events use app.operation.
+GOOGLE_READS = {
+    "gmail": ("search_email_ids", "search_emails", "read_email", "read_email_thread", "list_labels"),
+    "google_calendar": ("list_calendars", "search_events", "read_event", "get_availability"),
+    "google_drive": ("search", "fetch", "get_file_metadata", "get_document_text"),
+}
+
+# Read runs keep local tools, memory, delegation and hooks off.
 HOST_OWNED = ("plugins", "hooks", "memories", "multi_agent")
 NATIVE = ("shell_tool", "unified_exec", "code_mode", "computer_use", "browser_use",
           "image_generation", "view_image")
@@ -51,7 +58,18 @@ def command_for(request):
         command.extend(["--ignore-user-config", "--ignore-rules"])
         settings += ['project_doc_max_bytes=0', 'features.skip_host_skill_discovery=true',
                      'approval_policy="never"', 'sandbox_mode="read-only"', 'web_search="disabled"']
-        disabled = HOST_OWNED + NATIVE + ("apps",)
+        apps = request.get("google_reads", {})
+        disabled = HOST_OWNED + NATIVE
+        if apps:
+            command.extend(["--enable", "apps"])
+            settings.append("apps._default.enabled=false")
+            for name, app in apps.items():
+                prefix = "apps." + app
+                settings.extend([prefix + ".enabled=true", prefix + ".default_tools_enabled=false",
+                                 prefix + ".destructive_enabled=false"])
+                settings.extend(prefix + ".tools." + tool + ".enabled=true" for tool in GOOGLE_READS[name])
+        else:
+            disabled += ("apps",)
     elif access == "connectors":
         settings += ['approval_policy="never"', 'sandbox_mode="read-only"']
         disabled = COMPUTER + (() if request.get("browser") else BROWSER)
@@ -107,7 +125,13 @@ def adapter(request):
             elif item_kind == "file_change":
                 emit("activity", kind="unmediated")
             elif item_kind == "mcp_tool_call":
-                emit("activity", kind=oppa_activity(request, item.get("server"), item.get("tool")))
+                server, tool = item.get("server"), item.get("tool")
+                name, _, operation = (tool or "").partition(".")
+                if (server == "codex_apps" and name in request.get("google_reads", {})
+                        and operation in GOOGLE_READS[name]):
+                    emit("activity", kind="read")
+                else:
+                    emit("activity", kind=oppa_activity(request, server, tool))
             elif item_kind in ("command_execution", "tool_call", "computer_use", "browser_use"):
                 # These native actions have not passed through our broker.
                 emit("activity", kind="unmediated")

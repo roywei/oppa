@@ -51,7 +51,7 @@ enum Commands {
         /// full (every tool and file). Asked at a terminal; connectors otherwise.
         #[arg(long, value_enum)]
         access: Option<harness::Access>,
-        /// The model the harness runs; its own default when absent.
+        /// Override the bundled model (Astra 6.3 for Codex, CLI default for Claude).
         #[arg(long)]
         model: Option<String>,
         /// How hard the model thinks: low, medium, high, xhigh or max.
@@ -1123,7 +1123,9 @@ fn initialize(
         bail!("unknown bundled harness; choose codex or claude");
     }
     for manifest in &mut manifests {
-        manifest.model = choices.model.clone();
+        if let Some(model) = &choices.model {
+            manifest.model = Some(model.clone());
+        }
         manifest.effort = Some(choices.effort.clone());
     }
     let terminal = io::stdin().is_terminal();

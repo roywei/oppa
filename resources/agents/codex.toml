@@ -1,4 +1,5 @@
 id = "codex"
 family = "openai"
+model = "gpt-6.3-astra"
 command = ["python3", "resources/adapters/codex.py"]
 timeout_seconds = 120

@@ -22,6 +22,7 @@ fn request() -> HarnessRequest {
         working_directory: None,
         model: None,
         effort: None,
+        google_reads: Default::default(),
         browser: false,
     }
 }
@@ -1378,4 +1379,58 @@ fn no_bundled_adapter_shadows_a_python_module() {
             .unwrap();
         assert!(found.success(), "{name}.py shadows a Python module");
     }
+}
+
+#[tokio::test]
+async fn codex_heartbeat_allows_only_named_google_reads() {
+    let mut req = request();
+    req.mcp = Some(broker());
+    let args = |r: &HarnessRequest| -> Vec<String> {
+        serde_json::from_slice(&adapter_command("codex", json!(r)).stdout).unwrap()
+    };
+    assert!(args(&req).windows(2).any(|w| w == ["--disable", "apps"]));
+    let id = format!("connector_{}", "a".repeat(32));
+    req.google_reads.insert("gmail".into(), id.clone());
+    let cmd = args(&req);
+    assert!(cmd.windows(2).any(|w| w == ["--enable", "apps"]));
+    assert!(cmd.contains(&"apps._default.enabled=false".into()));
+    for setting in [
+        "default_tools_enabled=false",
+        "destructive_enabled=false",
+        "tools.search_email_ids.enabled=true",
+    ] {
+        assert!(cmd.contains(&format!("apps.{id}.{setting}")));
+    }
+    assert!(!cmd
+        .iter()
+        .any(|s| s.contains("send_email") || s.contains("search_events")));
+    for (tool, expected) in [
+        ("gmail.search_email_ids", Activity::Read),
+        ("gmail.send_email", Activity::Unmediated),
+        ("google_calendar.search_events", Activity::Unmediated),
+    ] {
+        let (_dir, manifest) = native_fixture(
+            "codex",
+            json!([
+                {"type":"item.completed","item":{"type":"mcp_tool_call","server":"codex_apps","tool":tool}},
+                {"type":"item.completed","item":{"type":"agent_message","text":"Synthetic answer."}},
+                {"type":"turn.completed"}
+            ]),
+        );
+        assert_eq!(run(&manifest, &req).await.unwrap().activity, expected);
+    }
+    for bad in [
+        json!({"gmail":"_default"}),
+        json!({"other":id}),
+        json!({"gmail":"connector_invalid.tools"}),
+    ] {
+        let mut value = json!(&req);
+        value["google_reads"] = bad;
+        assert_eq!(adapter_command("codex", value).status.code(), Some(2));
+    }
+    req.access = Access::Computer;
+    assert_eq!(adapter_command("codex", json!(&req)).status.code(), Some(2));
+    req.access = Access::Read;
+    req.mcp = None;
+    assert_eq!(adapter_command("codex", json!(&req)).status.code(), Some(2));
 }

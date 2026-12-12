@@ -165,7 +165,7 @@ say "You can change any of this later by asking."
 
   Background tasks get the same access as conversation turns. The owner can
   change it later in the dashboard or with `oppa settings access <level>`.
-- **Model and effort**, if they care: the harness's default model at `medium`
+- **Model and effort**, if they care: Codex `gpt-6.3-astra` or Claude's default at `medium`
   effort unless they name others (`--model`, `--effort low|medium|high|xhigh|max`).
   Hard work goes to a high-effort subagent either way.
 - **Driver**, only if the setup agent is unknown or the owner wants a different one.
@@ -235,7 +235,7 @@ asking what you just asked, to check session continuity. If either fails, inspec
 installation or PATH fix; an authentication failure needs subscription sign-in;
 a quota failure needs the reset time; an unavailable model needs one the account
 can use. Do not treat every failure as a login problem or switch providers.
-Leave `--model` unset unless requested, so the selected harness uses its own default.
+Leave `--model` unset unless requested, to keep the bundled driver default.
 
 Continue only after both turns use the selected driver. Test the dashboard or
 phone after service start too: a terminal reply does not prove the service can

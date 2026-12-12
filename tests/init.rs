@@ -161,6 +161,7 @@ fn init_ignores_git_redirects_and_environment_or_global_templates() {
         let config = fs::read_to_string(private.join("config.toml")).unwrap();
         assert!(config.contains("synthetic-owner"));
         assert!(config.contains("runtime/adapters/codex.py"));
+        assert!(config.contains(r#"model = "gpt-6.3-astra""#));
         assert!(!runtime.join(".git").exists());
         assert!(!private.join("state.db").exists());
     }

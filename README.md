@@ -50,8 +50,9 @@ For a Codex-only Mac, no Claude installation or API key is needed. Check
 `brew install --cask codex`, then run `codex login` and choose **Sign in with
 ChatGPT**. OPPA uses that subscription's model access and usage limits.
 [OpenAI's sign-in guide](https://learn.chatgpt.com/docs/auth) explains the difference
-between subscription and API billing. Either driver uses its own default model
-unless you request one.
+between subscription and API billing. New Codex instances use `gpt-6.3-astra` at medium
+effort. Claude uses its CLI default. Choose another with `oppa init --model`
+if your account lacks access. Existing instances keep their settings.
 
 For manual setup, set `OPPA_DRIVER` to `claude` or `codex` for the subscription
 you want OPPA to use. The setup agent sets this from its own identity:
@@ -233,7 +234,8 @@ access = "connectors"   # or "computer", or "read"
   reach. The service holds Full Disk Access, so this includes Mail, Messages and
   every other file. The assistant builds skills for new abilities here.
 - `read`: none of your harness setup; on Claude, only the Gmail, Google
-  Calendar and Drive read tools, so nothing can be sent or changed.
+  Calendar and Drive read tools. Codex can use selected Google reads during
+  owner heartbeats when explicitly configured below.
 
 The browser (Claude in Chrome, Codex browser use) is on unless `config.toml`
 says `browser = false`. Each `[[agents]]` entry may set `model` and `effort`
@@ -252,7 +254,12 @@ is configured.
 
 Keys and passwords come from a 1Password vault you share with the assistant
 (`oppa init --vault OPPA`, with the service account token in the Keychain under
-`oppa-1password`). New abilities, such as your lights or your car, need no
+`oppa-1password`). The broker lists labels and website origins only.
+Use password manager autofill for logins. At full access a local script can
+capture a field directly from the connector. Never print it into a model
+session. Full access still allows scripts to read the shared vault.
+
+New abilities, such as your lights or your car, need no
 setup: ask, and the assistant writes the script and a skill in
 `~/.oppa-private/skills`, reading any key from the vault, and reuses it after.
 
@@ -320,6 +327,16 @@ conversation = "imessage/assistant/<chat id>"   # optional: your direct chat, fr
 digest = "Sun 18:00"      # optional: a weekly digest, in waking hours
 # off = true              # no heartbeat, and no wakes
 ```
+
+To give Codex selected Google reads during owner heartbeats, wakes and
+digests, add a `[heartbeat.google_reads]` table in the private config.
+Use the keys `gmail`, `google_calendar` and/or `google_drive`. Each value is
+the corresponding trusted Codex plugin's connector ID from its `.app.json`.
+Omit any account you do not want checked. The Codex adapter disables apps by
+default for these turns, then allows specific search and read tools for the
+named apps. No shell or browser is needed. This setting does not enable
+Google tools for ordinary Codex read turns, workers or result presentations.
+Remove the table before rolling back to builds that predate this option.
 
 On that cadence, only in waking hours, the assistant looks at what is new since
 its last heartbeat and usually says nothing. Between heartbeats it may set

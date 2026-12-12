@@ -174,6 +174,9 @@ pub struct HarnessRequest {
     /// How hard the model thinks: low, medium (the default), high, xhigh or max.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Selected Codex app IDs, only for the owner's read-only heartbeat.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub google_reads: std::collections::BTreeMap<String, String>,
     /// Whether an owner run has the harness's own browser (Claude in Chrome,
     /// Codex browser use).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
